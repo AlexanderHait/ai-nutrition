@@ -20,8 +20,10 @@ export function mealQuality(
   const carb=Number(meal.carb||0);
   const reasons:string[]=[];
 
-  if(!Number.isFinite(grams)||grams<=0) reasons.push("Не указана масса");
-  if(!Number.isFinite(kcal)||kcal<=0) reasons.push("Не определены калории");
+  const printed = meal.nutrition_source === "fatsecret";
+  if(printed && [meal.prot,meal.fat,meal.carb].some(v=>v==null)) reasons.push("Часть БЖУ не видна на скрине");
+  if(!printed && (!Number.isFinite(grams)||grams<=0)) reasons.push("Не указана масса");
+  if(!Number.isFinite(kcal)||(printed?kcal<0:kcal<=0)) reasons.push("Не определены калории");
   if([prot,fat,carb].some(v=>!Number.isFinite(v)||v<0)) reasons.push("Некорректные БЖУ");
 
   const kcalFromMacros=Math.max(0,prot*4+fat*9+carb*4);
@@ -54,7 +56,7 @@ export function mealQuality(
   // Бот показывал «⚠️ проверь» перед сохранением — не теряем эту пометку.
   if(meal.needs_check===true&&!reasons.length) reasons.push("Бот просил проверить эту позицию");
 
-  const severe=!Number.isFinite(grams)||grams<=0||!Number.isFinite(kcal)||kcal<=0||per100>1200;
+  const severe=(!printed && !(grams>0)) || !Number.isFinite(kcal) || (printed?kcal<0:kcal<=0) || per100>1200;
   const level:MealQuality["level"]=severe?"bad":reasons.length?"check":"ok";
   return {ok:level==="ok",level,reasons,kcalFromMacros,macroDeltaPct,kcalPer100:Math.round(per100)};
 }

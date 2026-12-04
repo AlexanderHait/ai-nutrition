@@ -7,8 +7,18 @@ export async function adminChatIds(){
 }
 
 
+export type NutritionField = 'kcal' | 'prot' | 'fat' | 'carb';
+export type FatSecretEntry = {
+  section_id: string;
+  section_index: number;
+  section_name: string | null;
+  portion: string | null;
+  printed_total: Record<NutritionField, number | null>;
+};
+
 export type Meal={
-  id:number;chat_id:number;dish:string;grams:number;kcal:number;prot:number;fat:number;carb:number;
+  id:number;chat_id:number;dish:string;grams:number|null;kcal:number;prot:number|null;fat:number|null;carb:number|null;
+  fatsecret_entry?:FatSecretEntry|null;
   eaten_at:string;eaten_day:string;deleted:boolean;
   // Откуда взялись числа. У записей до 09.08.2026 этих полей нет — там null,
   // и запись оценивается только по арифметике, как раньше.
@@ -17,11 +27,11 @@ export type Meal={
 // Источник — это ссылка на что-то внешнее: каталог, этикетка, чек, штрих-код,
 // официальное меню, поправка самого человека. Всё остальное — догадка модели.
 export const TRUSTED_NUTRITION_SOURCES=new Set([
-  "label","verified_catalog","official_catalog","restaurant_catalog","verified_reference",
+  "fatsecret","label","verified_catalog","official_catalog","restaurant_catalog","verified_reference",
   "personal_override","receipt_line_sugar_free","barcode","client_memory","cache","user_correction",
 ]);
 export const TRUSTED_WEIGHT_SOURCES=new Set([
-  "user","user_confirmed","caption","caption_portion","caption_item","caption_item_structured",
+  "fatsecret","user","user_confirmed","caption","caption_portion","caption_item","caption_item_structured",
   "receipt_explicit","explicit_count","catalog_portion","catalog_package","restaurant_catalog",
   "official_menu","package_printed","exact_sku_package","standard_piece","personal_memory","barcode_package",
 ]);
@@ -146,6 +156,17 @@ export function mealDay(m:Pick<Meal,'eaten_at'|'eaten_day'>){
 }
 export function sumMeals(rows:Meal[]){return rows.reduce((a,m)=>({kcal:a.kcal+n(m.kcal),prot:a.prot+n(m.prot),fat:a.fat+n(m.fat),carb:a.carb+n(m.carb)}),{kcal:0,prot:0,fat:0,carb:0})}
 
+export function printedNumber(value: number | null | undefined) {
+  return value == null ? '—' : fmt(value, 2);
+}
+
+export function macroSummary(rows: Meal[]) {
+  const totals = sumMeals(rows);
+  const display = (key: 'prot' | 'fat' | 'carb') =>
+    rows.some(row => row[key] == null) ? '—' : printedNumber(totals[key]);
+  return `Б ${display('prot')} · Ж ${display('fat')} · У ${display('carb')}`;
+}
+
 export type MealSession={
   key:string;
   day:string;
@@ -156,24 +177,29 @@ export type MealSession={
 };
 
 export function mealSessions(rows:Meal[], gapMinutes=12):MealSession[]{
-  const sorted=[...rows].sort((a,b)=>new Date(a.eaten_at).getTime()-new Date(b.eaten_at).getTime());
+  const sorted=[...rows].sort((a,b)=>new Date(a.eaten_at).getTime()-new Date(b.eaten_at).getTime() || a.id-b.id);
   const sessions:MealSession[]=[];
+  const imported = new Map<string, MealSession>();
   for(const meal of sorted){
     const ts=new Date(meal.eaten_at).getTime();
     const day=mealDay(meal);
-    const prev=sessions[sessions.length-1];
+    const group = meal.fatsecret_entry;
+    const importKey = group ? `fatsecret-${day}-${meal.chat_id}-${group.section_id}` : null;
+    const prev = importKey ? imported.get(importKey) : sessions[sessions.length - 1];
     const prevTs=prev?new Date(prev.eatenAt).getTime():0;
-    if(prev&&prev.day===day&&ts-prevTs<=gapMinutes*60000){
+    if(prev && (importKey || (!prev.meals[0].fatsecret_entry && prev.day===day && ts-prevTs<=gapMinutes*60000))){
       prev.meals.push(meal);
       prev.eatenAt=meal.eaten_at;
       prev.total=sumMeals(prev.meals);
       continue;
     }
     const time=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'}).format(new Date(meal.eaten_at));
-    sessions.push({
-      key:`${day}-${meal.eaten_at}-${meal.id}`,
+    const session: MealSession = {
+      key:importKey ?? `${day}-${meal.eaten_at}-${meal.id}`,
       day,time,eatenAt:meal.eaten_at,meals:[meal],total:sumMeals([meal])
-    });
+    };
+    sessions.push(session);
+    if (importKey) imported.set(importKey, session);
   }
   return sessions.sort((a,b)=>new Date(b.eatenAt).getTime()-new Date(a.eatenAt).getTime());
 }

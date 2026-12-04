@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronDown, History, Sparkles } from "lucide-react";
 import { requireClient } from "@/lib/auth";
 import { clientNutritionAccountData } from "@/lib/account-data";
-import { dayKey, fmt, mealDay, mealSessions, pluralMeals, sumMeals } from "@/lib/data";
+import { dayKey, fmt, macroSummary, printedNumber, mealDay, mealSessions, pluralMeals, sumMeals } from "@/lib/data";
 import { mealQuality, sessionQuality } from "@/lib/meal-quality";
 import FoodIcon from "@/components/FoodIcon";
 import TimelinePanel from "@/components/TimelinePanel";
@@ -94,7 +94,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
             <section className={`nutritionDay ${active ? "selectedDay" : ""}`} id={`day-${day}`} key={day}>
               <header className="nutritionDayHead modern">
                 <div><h2>{label(day)}</h2><span>{sessions.length} {pluralMeals(sessions.length)} · {rows.length} позиций</span></div>
-                <div className="nutritionDayTotal"><b>{fmt(total.kcal)} ккал</b><small>Б {fmt(total.prot, 1)} · Ж {fmt(total.fat, 1)} · У {fmt(total.carb, 1)}</small></div>
+                <div className="nutritionDayTotal"><b>{fmt(total.kcal)} ккал</b><small>{macroSummary(rows)}</small></div>
               </header>
 
               <div className="visualMealHistory">
@@ -103,23 +103,26 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                     <summary>
                       <div className="sessionIconStack">{item.meals.slice(0, 3).map((meal: any) => <i key={meal.id}><FoodIcon dish={meal.dish} /></i>)}</div>
                       <div className="sessionTitle">
-                        <time>{item.time}</time>
-                        <b>{item.meals.length === 1 ? item.meals[0].dish : `${item.meals.length} позиции`}</b>
+                        <time>{item.meals[0].fatsecret_entry ? "FatSecret" : item.time}</time>
+                        <b>{item.meals[0].fatsecret_entry ? (item.meals[0].fatsecret_entry.section_name || `Прием ${item.meals[0].fatsecret_entry.section_index}`) : item.meals.length === 1 ? item.meals[0].dish : `${item.meals.length} позиции`}</b>
                         <small>{item.meals.slice(0, 3).map((meal: any) => meal.dish).join(" · ")}{item.meals.length > 3 ? "…" : ""}</small>
                       </div>
-                      <div className="sessionTotal"><b>{fmt(item.total.kcal)} ккал</b><small>Б {fmt(item.total.prot, 1)} · Ж {fmt(item.total.fat, 1)} · У {fmt(item.total.carb, 1)}</small></div>
+                      <div className="sessionTotal"><b>{fmt(item.total.kcal)} ккал</b><small>{macroSummary(item.meals)}</small></div>
                       {sessionQuality(item.meals).ok
                         ? <span className="mealQualityChip ok"><CheckCircle2 size={13} />OK</span>
                         : <span className="mealQualityChip check"><AlertTriangle size={13} />Проверить</span>}
                       <ChevronDown className="sessionChevron" size={17} />
                     </summary>
                     <div className="sessionItems">
+                      {item.meals[0].fatsecret_entry && Object.values(item.meals[0].fatsecret_entry.printed_total).some(v=>v!=null) ? (
+                        <small>Итог на скрине · {printedNumber(item.meals[0].fatsecret_entry.printed_total.kcal)} ккал · Б {printedNumber(item.meals[0].fatsecret_entry.printed_total.prot)} · Ж {printedNumber(item.meals[0].fatsecret_entry.printed_total.fat)} · У {printedNumber(item.meals[0].fatsecret_entry.printed_total.carb)}</small>
+                      ) : null}
                       {item.meals.map((meal: any) => (
                         <div className="sessionFoodRow" key={meal.id}>
                           <i><FoodIcon dish={meal.dish} /></i>
                           <span>
                             <b>{meal.dish}</b>
-                            <small>{fmt(meal.grams)} г · Б {fmt(meal.prot, 1)} · Ж {fmt(meal.fat, 1)} · У {fmt(meal.carb, 1)}</small>
+                            <small>{meal.fatsecret_entry ? (meal.fatsecret_entry.portion || "Порция не видна") : `${fmt(meal.grams)} г`} · Б {printedNumber(meal.prot)} · Ж {printedNumber(meal.fat)} · У {printedNumber(meal.carb)}</small>
                             {mealQuality(meal).level !== "ok" ? <em className="mealIssue">{mealQuality(meal).reasons[0]}</em> : null}
                           </span>
                           <strong>{fmt(meal.kcal)} ккал</strong>
