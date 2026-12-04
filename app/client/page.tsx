@@ -211,6 +211,7 @@ export default async function Page() {
             { key: "carb", label: "Углеводы", value: total.carb, target: carbTarget },
           ]}
         />
+        {todayMeals.some(row=>[row.prot,row.fat,row.carb].some(v=>v==null)) ? <small>В итоге БЖУ учтены только видимые значения из дневника.</small> : null}
         <div className="todayActions">
           <Link className="primary" href="/client/nutrition">Посмотреть сегодняшний рацион</Link>
           <span>
@@ -304,7 +305,7 @@ export default async function Page() {
             </div>
             <div className="mealPreviewText">
               <b>{item.meals.length === 1 ? item.meals[0].dish : `${item.meals.length} позиции`}</b>
-              <small>{item.time} · {item.meals.slice(0, 2).map((meal: Meal) => meal.dish).join(" · ")}{item.meals.length > 2 ? "…" : ""}</small>
+              <small>{item.meals[0].fatsecret_entry ? (item.meals[0].fatsecret_entry.section_name || `Прием ${item.meals[0].fatsecret_entry.section_index}`) + " · FatSecret" : item.time} · {item.meals.slice(0, 2).map((meal: Meal) => meal.dish).join(" · ")}{item.meals.length > 2 ? "…" : ""}</small>
             </div>
             <strong>{fmt(item.total.kcal)} ккал</strong>
             <ChevronRight size={15} />

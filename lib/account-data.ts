@@ -25,7 +25,7 @@ export async function clientDashboardAccountData(accountId: string) {
       .maybeSingle(),
     clientSettingsAccountData(accountId),
     db.from("meals")
-      .select("id,chat_id,dish,grams,kcal,prot,fat,carb,eaten_at,eaten_day,deleted,nutrition_source,weight_source,needs_check")
+      .select("id,chat_id,dish,grams,kcal,prot,fat,carb,eaten_at,eaten_day,deleted,nutrition_source,weight_source,needs_check,fatsecret_entry")
       .eq("account_id", accountId)
       .eq("deleted", false)
       .gte("eaten_day", fromDay)
@@ -114,7 +114,7 @@ export async function clientNutritionAccountData(accountId: string, days = 45) {
   date.setDate(date.getDate() - (days - 1));
   const fromDay = dayKey(date);
   const { data, error } = await db.from("meals")
-    .select("id,chat_id,dish,grams,kcal,prot,fat,carb,eaten_at,eaten_day,deleted,nutrition_source,weight_source,needs_check")
+    .select("id,chat_id,dish,grams,kcal,prot,fat,carb,eaten_at,eaten_day,deleted,nutrition_source,weight_source,needs_check,fatsecret_entry")
     .eq("account_id", accountId)
     .eq("deleted", false)
     .gte("eaten_day", fromDay)
